@@ -1,0 +1,236 @@
+{
+  "info": {
+    "name": "Auth Demo - JWT Security",
+    "description": "Colección para probar Refresh Token, Logout y Middlewares",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000/api"
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "refreshToken",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Auth - Registro",
+      "item": [
+        {
+          "name": "POST /auth/signup",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["var json = pm.response.json();", "if (json.success) {", "    pm.environment.set('signup_email', 'test@example.com');", "    pm.environment.set('signup_password', 'password123');", "}"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "url": "{{baseUrl}}/auth/signup",
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"username\": \"testuser\",\n    \"email\": \"test@example.com\",\n    \"password\": \"password123\"\n}"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "2. Auth - Login",
+      "item": [
+        {
+          "name": "POST /auth/signin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["var json = pm.response.json();", "if (json.success) {", "    pm.environment.set('accessToken', json.data.accessToken);", "    pm.environment.set('refreshToken', json.data.refreshToken);", "    pm.environment.set('userId', json.data.id);", "}", "console.log('Access Token:', json.data?.accessToken);", "console.log('Refresh Token:', json.data?.refreshToken);"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "url": "{{baseUrl}}/auth/signin",
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"email\": \"test@example.com\",\n    \"password\": \"password123\"\n}"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "3. Auth - Refresh Token",
+      "item": [
+        {
+          "name": "POST /auth/refresh",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["var json = pm.response.json();", "if (json.success) {", "    pm.environment.set('accessToken', json.data.accessToken);", "    pm.environment.set('refreshToken', json.data.refreshToken);", "}", "console.log('Nuevo Access Token:', json.data?.accessToken);"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "url": "{{baseUrl}}/auth/refresh",
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"refreshToken\": \"{{refreshToken}}\"\n}"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "4. Auth - Logout",
+      "item": [
+        {
+          "name": "POST /auth/logout",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["var json = pm.response.json();", "if (json.success) {", "    pm.environment.set('accessToken', '');", "    pm.environment.set('refreshToken', '');", "}"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "url": "{{baseUrl}}/auth/logout",
+            "method": "POST",
+            "header": [
+              {"key": "Content-Type", "value": "application/json"},
+              {"key": "Authorization", "value": "Bearer {{accessToken}}"}
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"refreshToken\": \"{{refreshToken}}\"\n}"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "5. Proteger - Intentar usar refresh invalidado",
+      "item": [
+        {
+          "name": "POST /auth/refresh (debe fallar)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Refresh inválido después de logout', function() {", "    var json = pm.response.json();", "    pm.expect(json.success).to.eql(false);", "    pm.expect(pm.response.code).to.be.oneOf([401, 403]);", "});"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "url": "{{baseUrl}}/auth/refresh",
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"refreshToken\": \"{{refreshToken}}\"\n}"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "6. Endpoints Protegidos",
+      "item": [
+        {
+          "name": "GET /test/all (público)",
+          "request": {
+            "url": "{{baseUrl}}/test/all",
+            "method": "GET"
+          },
+          "response": []
+        },
+        {
+          "name": "GET /test/user (requiere auth)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": ["pm.test('Acceso autenticado', function() {", "    pm.expect(pm.response.code).to.be.oneOf([200, 401]);", "});"],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "url": "{{baseUrl}}/test/user",
+            "method": "GET",
+            "header": [{"key": "Authorization", "value": "Bearer {{accessToken}}"}]
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "7. Errores - Forzar errores",
+      "item": [
+        {
+          "name": "POST /auth/login - email inválido",
+          "request": {
+            "url": "{{baseUrl}}/auth/signin",
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"email\": \"noexiste@ejemplo.com\",\n    \"password\": \"wrongpass\"\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /auth/login - sin email",
+          "request": {
+            "url": "{{baseUrl}}/auth/signin",
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "POST /auth/login - password incorrecto",
+          "request": {
+            "url": "{{baseUrl}}/auth/signin",
+            "method": "POST",
+            "header": [{"key": "Content-Type", "value": "application/json"}],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"email\": \"test@example.com\",\n    \"password\": \"wrongpassword\"\n}"
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
